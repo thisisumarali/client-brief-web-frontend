@@ -1,6 +1,7 @@
 import { Syne, DM_Sans } from "next/font/google";
 import "./globals.css";
 import Navbar from "../../component/Navbar";
+import MobileNav from "../../component/MobileNav";
 
 const syne = Syne({
   variable: "--font-syne",
@@ -23,7 +24,12 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en" className={`${syne.variable} ${dmSans.variable} h-full`}>
       <body className="antialiased">
-        <Navbar />
+        <span className="block lg:hidden">
+          <MobileNav />
+        </span>
+        <span className="hidden lg:block">
+          <Navbar />
+        </span>
         <main className="min-h-full flex flex-col">{children}</main>
       </body>
     </html>
