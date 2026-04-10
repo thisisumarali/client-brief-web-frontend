@@ -3,6 +3,157 @@ import { useEffect, useState } from "react";
 import API from "../utils/api";
 import Link from "next/link";
 
+/* ─── PDF HTML builder (pure, no side-effects) ───────────────────────────── */
+function buildPDFHTML(plan) {
+  const data = plan.generated_plan;
+  const title = plan.business_type
+    ? plan.business_type.charAt(0).toUpperCase() + plan.business_type.slice(1)
+    : "Website Plan";
+
+  // Solid-hex equivalents of rgba values — rgba gets stripped by browser print engines
+  // rgba(6,214,160,0.08)  → #0e2b24   rgba(6,214,160,0.1) → #0d2e25
+  // rgba(6,214,160,0.2)   → #0f3d2e   rgba(67,97,238,0.2) → #16214a
+
+  const pageRows = (data.pages || [])
+    .map(
+      (p, i) => `
+    <tr>
+      <td style="padding:10px 12px;border-bottom:1px solid #1e2830;color:#06d6a0;font-weight:700;width:28px;">${i + 1}</td>
+      <td style="padding:10px 12px;border-bottom:1px solid #1e2830;">
+        <div style="font-weight:600;color:#f0f4f8;font-size:13px;">${p.name || ""}</div>
+        <div style="color:#8a9bb0;font-size:12px;margin-top:2px;">${p.purpose || ""}</div>
+        ${
+          p.sections && p.sections.length
+            ? `<div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:4px;">
+            ${p.sections
+              .map(
+                (s) =>
+                  `<span style="background:#0e2b24;border:1px solid #0f3d2e;color:#06d6a0;padding:2px 8px;border-radius:4px;font-size:11px;">${typeof s === "string" ? s : s.title || ""}</span>`
+              )
+              .join("")}
+          </div>`
+            : ""
+        }
+      </td>
+    </tr>`
+    )
+    .join("");
+
+  const seoTags = (data.seo_keywords || [])
+    .map(
+      (k) =>
+        `<span style="background:#0d2e25;border:1px solid #0f3d2e;color:#06d6a0;padding:4px 12px;border-radius:100px;font-size:12px;font-weight:500;">${k}</span>`
+    )
+    .join(" ");
+
+  const techRows = Object.entries(data.tech_stack || {})
+    .map(
+      ([layer, items]) => `
+    <tr>
+      <td style="padding:10px 12px;border-bottom:1px solid #1e2830;color:#8a9bb0;font-size:11px;text-transform:uppercase;letter-spacing:.06em;white-space:nowrap;">${layer}</td>
+      <td style="padding:10px 12px;border-bottom:1px solid #1e2830;color:#c9d6e3;font-size:13px;">${Array.isArray(items) ? items.join(", ") : items}</td>
+    </tr>`
+    )
+    .join("");
+
+  const recRows = (data.recommendations || [])
+    .map(
+      (rec, i) => `
+    <tr>
+      <td style="padding:10px 12px;border-bottom:1px solid #1e2830;width:36px;vertical-align:top;padding-top:12px;">
+        <span style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:#16214a;border:1px solid #253580;color:#4361ee;font-size:11px;font-weight:700;">${i + 1}</span>
+      </td>
+      <td style="padding:10px 12px;border-bottom:1px solid #1e2830;color:#c9d6e3;font-size:13px;line-height:1.6;">${rec}</td>
+    </tr>`
+    )
+    .join("");
+
+  return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8"/>
+  <title>${title} — Website Plan</title>
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; color-adjust:exact !important; }
+    html, body { background:#080c10 !important; color:#c9d6e3; font-family: Arial, sans-serif; }
+    .page { max-width:800px; margin:0 auto; padding:48px 40px; background:#080c10; }
+    h1 { font-size:30px; font-weight:800; color:#f0f4f8; letter-spacing:-0.02em; }
+    h2 { font-size:15px; font-weight:700; color:#f0f4f8; letter-spacing:-0.01em; margin-bottom:14px; display:flex; align-items:center; gap:6px; }
+    table { width:100%; border-collapse:collapse; background:#0d1520 !important; border:1px solid #1e2830; border-radius:8px; overflow:hidden; margin-bottom:4px; }
+    tr:last-child td { border-bottom:none !important; }
+    .section { margin-bottom:32px; }
+    .label { font-size:10px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:#06d6a0; margin-bottom:8px; }
+    .strip { display:flex; gap:14px; margin-bottom:32px; }
+    .chip { flex:1; background:#0d1520 !important; border:1px solid #1e2830; border-radius:10px; padding:16px 18px; }
+    .chip-label { font-size:10px; color:#8a9bb0; font-weight:600; text-transform:uppercase; letter-spacing:.08em; margin-bottom:6px; }
+    .chip-val { font-size:20px; font-weight:800; color:#06d6a0; }
+    .chip-timeline { font-size:17px; font-weight:700; color:#f0f4f8; }
+    .keywords { display:flex; flex-wrap:wrap; gap:8px; }
+    .num-badge { display:inline-flex; align-items:center; justify-content:center; width:24px; height:24px; border-radius:6px; background:#0e2b24 !important; border:1px solid #0f3d2e; color:#06d6a0; font-size:11px; font-weight:700; }
+    @page { margin: 0.5in; }
+    @media print {
+      html, body { background:#080c10 !important; }
+      .page { padding: 24px 20px; }
+      .strip { page-break-inside: avoid; }
+      .section { page-break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+<div class="page">
+  <!-- Header -->
+  <div style="margin-bottom:32px;padding-bottom:22px;border-bottom:1px solid #1e2830;">
+    <div class="label">WebBreif — Website Strategy Plan</div>
+    <h1>${title}</h1>
+    <div style="margin-top:6px;font-size:12px;color:#8a9bb0;">Generated on ${new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}</div>
+  </div>
+
+  <!-- Summary chips -->
+  <div class="strip">
+    <div class="chip">
+      <div class="chip-label">📅 Timeline</div>
+      <div class="chip-timeline">${data.timeline || "—"}</div>
+    </div>
+    <div class="chip">
+      <div class="chip-label">💰 Estimated Cost</div>
+      <div class="chip-val">${data.estimated_cost || "—"}</div>
+    </div>
+  </div>
+
+  <!-- Pages -->
+  <div class="section">
+    <h2>📄 Pages</h2>
+    <table><tbody>${pageRows}</tbody></table>
+  </div>
+
+  <!-- SEO Keywords -->
+  ${seoTags ? `<div class="section"><h2>🔍 SEO Keywords</h2><div class="keywords">${seoTags}</div></div>` : ""}
+
+  <!-- Tech Stack -->
+  ${techRows ? `<div class="section"><h2>⚙️ Tech Stack</h2><table><tbody>${techRows}</tbody></table></div>` : ""}
+
+  <!-- Recommendations -->
+  ${recRows ? `<div class="section"><h2>💡 Recommendations</h2><table><tbody>${recRows}</tbody></table></div>` : ""}
+
+  <!-- Footer -->
+  <div style="margin-top:40px;padding-top:18px;border-top:1px solid #1e2830;font-size:11px;color:#3a4a5a;text-align:center;">
+    Generated by WebBreif — AI Website Strategy Generator
+  </div>
+</div>
+</body>
+</html>`;
+}
+
+/* ─── PDF download via print dialog (saves as real PDF) ─────────────────── */
+function generatePDF(plan) {
+  const printWindow = window.open("", "_blank");
+  if (!printWindow) return;
+  printWindow.document.write(buildPDFHTML(plan));
+  printWindow.document.close();
+  printWindow.onload = () => printWindow.print();
+}
+
+/* ─── Plan detail modal ──────────────────────────────────────────────────── */
 function PlanModal({ plan, onClose }) {
   const data = plan.generated_plan;
 
@@ -82,34 +233,57 @@ function PlanModal({ plan, onClose }) {
               {plan.business_type}
             </h2>
           </div>
-          <button
-            onClick={onClose}
-            style={{
-              width: "36px",
-              height: "36px",
-              borderRadius: "10px",
-              background: "var(--bg-card)",
-              border: "1px solid var(--border)",
-              color: "var(--text-secondary)",
-              fontSize: "18px",
-              cursor: "pointer",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              flexShrink: 0,
-              transition: "all 0.2s",
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.background = "var(--bg-card-hover)";
-              e.currentTarget.style.color = "var(--text-primary)";
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.background = "var(--bg-card)";
-              e.currentTarget.style.color = "var(--text-secondary)";
-            }}
-          >
-            ×
-          </button>
+
+          {/* ── Download PDF + Close buttons ── */}
+          <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+            <button
+              onClick={() => generatePDF(plan)}
+              style={{
+                padding: "8px 18px",
+                borderRadius: "10px",
+                background: "var(--accent-cyan)",
+                border: "none",
+                color: "#080c10",
+                fontSize: "13px",
+                fontWeight: "700",
+                cursor: "pointer",
+                fontFamily: "Syne, sans-serif",
+                display: "flex",
+                alignItems: "center",
+                gap: "6px",
+              }}
+            >
+              ⬇ Download PDF
+            </button>
+            <button
+              onClick={onClose}
+              style={{
+                width: "36px",
+                height: "36px",
+                borderRadius: "10px",
+                background: "var(--bg-card)",
+                border: "1px solid var(--border)",
+                color: "var(--text-secondary)",
+                fontSize: "18px",
+                cursor: "pointer",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                flexShrink: 0,
+                transition: "all 0.2s",
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.background = "var(--bg-card-hover)";
+                e.currentTarget.style.color = "var(--text-primary)";
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.background = "var(--bg-card)";
+                e.currentTarget.style.color = "var(--text-secondary)";
+              }}
+            >
+              ×
+            </button>
+          </div>
         </div>
 
         {/* Modal body */}
@@ -543,6 +717,7 @@ function Section({ icon, title, children }) {
   );
 }
 
+/* ─── Dashboard ──────────────────────────────────────────────────────────── */
 export default function Dashboard() {
   const [plans, setPlans] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -736,7 +911,11 @@ export default function Dashboard() {
                         {p.business_type}
                       </h3>
                     </div>
-                    <div
+
+                    {/* PDF button → opens the same View modal */}
+                    <button
+                      onClick={() => setSelectedPlan(p)}
+                      title="View / Download PDF"
                       style={{
                         width: "36px",
                         height: "36px",
@@ -748,10 +927,22 @@ export default function Dashboard() {
                         justifyContent: "center",
                         fontSize: "16px",
                         flexShrink: 0,
+                        cursor: "pointer",
+                        transition: "all 0.2s",
+                      }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.background = "rgba(6,214,160,0.1)";
+                        e.currentTarget.style.borderColor = "rgba(6,214,160,0.35)";
+                        e.currentTarget.style.transform = "scale(1.08)";
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.background = "var(--bg-card)";
+                        e.currentTarget.style.borderColor = "var(--border)";
+                        e.currentTarget.style.transform = "scale(1)";
                       }}
                     >
                       📄
-                    </div>
+                    </button>
                   </div>
 
                   {/* Pages preview */}
@@ -847,15 +1038,12 @@ export default function Dashboard() {
                         fontFamily: "Syne, sans-serif",
                       }}
                       onMouseEnter={(e) => {
-                        e.currentTarget.style.background =
-                          "rgba(6,214,160,0.1)";
-                        e.currentTarget.style.borderColor =
-                          "rgba(6,214,160,0.4)";
+                        e.currentTarget.style.background = "rgba(6,214,160,0.1)";
+                        e.currentTarget.style.borderColor = "rgba(6,214,160,0.4)";
                       }}
                       onMouseLeave={(e) => {
                         e.currentTarget.style.background = "transparent";
-                        e.currentTarget.style.borderColor =
-                          "rgba(6,214,160,0.25)";
+                        e.currentTarget.style.borderColor = "rgba(6,214,160,0.25)";
                       }}
                     >
                       View →
@@ -868,7 +1056,7 @@ export default function Dashboard() {
         )}
       </div>
 
-      {/* Modal */}
+      {/* Single modal for both View and PDF buttons */}
       {selectedPlan && (
         <PlanModal plan={selectedPlan} onClose={() => setSelectedPlan(null)} />
       )}

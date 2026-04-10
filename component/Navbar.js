@@ -1,19 +1,21 @@
 "use client";
 import Link from "next/link";
-import { logout } from "../src/app/utils/auth.js";
+import { logout, getToken } from "../src/app/utils/auth.js";
 import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 
 export default function Navbar() {
-  const [menuOpen, setMenuOpen] = useState(false);
   const [isLight, setIsLight] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const router = useRouter();
 
-  // Persist preference across reloads
   useEffect(() => {
     const saved = localStorage.getItem("theme");
     if (saved === "light") {
       document.documentElement.classList.add("light");
       setIsLight(true);
     }
+    setIsLoggedIn(!!getToken());
   }, []);
 
   const toggleTheme = () => {
@@ -26,6 +28,12 @@ export default function Navbar() {
       document.documentElement.classList.remove("light");
       localStorage.setItem("theme", "dark");
     }
+  };
+
+  const handleLogout = () => {
+    logout();
+    setIsLoggedIn(false);
+    router.push("/login");
   };
 
   return (
@@ -88,55 +96,58 @@ export default function Navbar() {
 
       {/* Nav links */}
       <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-        <Link
-          href="/dashboard"
-          style={{
-            padding: "7px 16px",
-            borderRadius: "10px",
-            fontSize: "14px",
-            fontFamily: "DM Sans, sans-serif",
-            fontWeight: "400",
-            color: "var(--nav-link)",
-            textDecoration: "none",
-            transition: "color 0.2s, background 0.2s",
-          }}
-          onMouseEnter={(e) => {
-            e.target.style.color = "var(--nav-link-hover)";
-            e.target.style.background = "var(--nav-link-hover-bg)";
-          }}
-          onMouseLeave={(e) => {
-            e.target.style.color = "var(--nav-link)";
-            e.target.style.background = "transparent";
-          }}
-        >
-          Dashboard
-        </Link>
+        {isLoggedIn && (
+          <>
+            <Link
+              href="/dashboard"
+              style={{
+                padding: "7px 16px",
+                borderRadius: "10px",
+                fontSize: "14px",
+                fontFamily: "DM Sans, sans-serif",
+                fontWeight: "400",
+                color: "var(--nav-link)",
+                textDecoration: "none",
+                transition: "color 0.2s, background 0.2s",
+              }}
+              onMouseEnter={(e) => {
+                e.target.style.color = "var(--nav-link-hover)";
+                e.target.style.background = "var(--nav-link-hover-bg)";
+              }}
+              onMouseLeave={(e) => {
+                e.target.style.color = "var(--nav-link)";
+                e.target.style.background = "transparent";
+              }}
+            >
+              Dashboard
+            </Link>
+            <Link
+              href="/generate"
+              style={{
+                padding: "7px 16px",
+                borderRadius: "10px",
+                fontSize: "14px",
+                fontFamily: "DM Sans, sans-serif",
+                fontWeight: "400",
+                color: "var(--nav-link)",
+                textDecoration: "none",
+                transition: "color 0.2s, background 0.2s",
+              }}
+              onMouseEnter={(e) => {
+                e.target.style.color = "var(--nav-link-hover)";
+                e.target.style.background = "var(--nav-link-hover-bg)";
+              }}
+              onMouseLeave={(e) => {
+                e.target.style.color = "var(--nav-link)";
+                e.target.style.background = "transparent";
+              }}
+            >
+              Generate
+            </Link>
+          </>
+        )}
 
-        <Link
-          href="/generate"
-          style={{
-            padding: "7px 16px",
-            borderRadius: "10px",
-            fontSize: "14px",
-            fontFamily: "DM Sans, sans-serif",
-            fontWeight: "400",
-            color: "var(--nav-link)",
-            textDecoration: "none",
-            transition: "color 0.2s, background 0.2s",
-          }}
-          onMouseEnter={(e) => {
-            e.target.style.color = "var(--nav-link-hover)";
-            e.target.style.background = "var(--nav-link-hover-bg)";
-          }}
-          onMouseLeave={(e) => {
-            e.target.style.color = "var(--nav-link)";
-            e.target.style.background = "transparent";
-          }}
-        >
-          Generate
-        </Link>
-
-        {/* Theme toggle button */}
+        {/* Theme toggle */}
         <button
           onClick={toggleTheme}
           title={isLight ? "Switch to dark mode" : "Switch to light mode"}
@@ -168,31 +179,33 @@ export default function Navbar() {
           {isLight ? "🌙" : "☀️"}
         </button>
 
-        <button
-          onClick={logout}
-          style={{
-            padding: "7px 16px",
-            borderRadius: "10px",
-            fontSize: "14px",
-            fontFamily: "DM Sans, sans-serif",
-            fontWeight: "400",
-            color: "rgba(255, 100, 100, 0.7)",
-            background: "transparent",
-            border: "none",
-            cursor: "pointer",
-            transition: "color 0.2s, background 0.2s",
-          }}
-          onMouseEnter={(e) => {
-            e.target.style.color = "#ff6b6b";
-            e.target.style.background = "rgba(255,100,100,0.08)";
-          }}
-          onMouseLeave={(e) => {
-            e.target.style.color = "rgba(255,100,100,0.7)";
-            e.target.style.background = "transparent";
-          }}
-        >
-          Sign out
-        </button>
+        {isLoggedIn && (
+          <button
+            onClick={handleLogout}
+            style={{
+              padding: "7px 16px",
+              borderRadius: "10px",
+              fontSize: "14px",
+              fontFamily: "DM Sans, sans-serif",
+              fontWeight: "400",
+              color: "rgba(255, 100, 100, 0.7)",
+              background: "transparent",
+              border: "none",
+              cursor: "pointer",
+              transition: "color 0.2s, background 0.2s",
+            }}
+            onMouseEnter={(e) => {
+              e.target.style.color = "#ff6b6b";
+              e.target.style.background = "rgba(255,100,100,0.08)";
+            }}
+            onMouseLeave={(e) => {
+              e.target.style.color = "rgba(255,100,100,0.7)";
+              e.target.style.background = "transparent";
+            }}
+          >
+            Sign out
+          </button>
+        )}
       </div>
     </nav>
   );

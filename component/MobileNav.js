@@ -1,13 +1,30 @@
+"use client";
 import Link from "next/link";
+import { logout, getToken } from "../src/app/utils/auth.js";
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 
 const MobileNav = () => {
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const router = useRouter();
+
+  useEffect(() => {
+    setIsLoggedIn(!!getToken());
+  }, []);
+
+  const handleLogout = () => {
+    logout();
+    setIsLoggedIn(false);
+    router.push("/login");
+  };
+
   return (
     <nav
       style={{
         display: "flex",
         justifyContent: "space-between",
         alignItems: "center",
-        padding: "0 32px",
+        padding: "0 20px",
         height: "64px",
         borderBottom: "1px solid var(--nav-border)",
         background: "var(--nav-bg)",
@@ -58,6 +75,42 @@ const MobileNav = () => {
           WebBreif
         </span>
       </Link>
+
+      {/* Right side actions */}
+      {isLoggedIn && (
+        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+          <Link
+            href="/dashboard"
+            style={{
+              padding: "7px 12px",
+              borderRadius: "10px",
+              fontSize: "13px",
+              fontFamily: "DM Sans, sans-serif",
+              fontWeight: "400",
+              color: "var(--nav-link)",
+              textDecoration: "none",
+            }}
+          >
+            Dashboard
+          </Link>
+          <button
+            onClick={handleLogout}
+            style={{
+              padding: "7px 12px",
+              borderRadius: "10px",
+              fontSize: "13px",
+              fontFamily: "DM Sans, sans-serif",
+              fontWeight: "400",
+              color: "rgba(255, 100, 100, 0.7)",
+              background: "transparent",
+              border: "none",
+              cursor: "pointer",
+            }}
+          >
+            Sign out
+          </button>
+        </div>
+      )}
     </nav>
   );
 };
